@@ -1,0 +1,12 @@
+# Secrets: never commit these
+.env
+
+# Virtual environment (can be rebuilt from requirements.txt)
+.venv/
+
+# Python junk
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store

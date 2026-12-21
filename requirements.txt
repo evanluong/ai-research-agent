@@ -1,0 +1,16 @@
+# The agent framework: lets us build the "flowchart" of nodes and edges
+langgraph
+# Lets us talk to OpenAI's LLM from LangGraph (and get structured output)
+langchain-openai
+# The web search service built for AI agents
+tavily-python
+# Runs the embedding model locally (text -> 384 numbers)
+sentence-transformers
+# Python driver for PostgreSQL ("binary" = no compiling needed)
+psycopg[binary]
+# Teaches the driver how to send/receive pgvector's vector type
+pgvector
+# Defines the shape of our Lead Profile "form"
+pydantic
+# Loads secrets from the .env file into the program
+python-dotenv
