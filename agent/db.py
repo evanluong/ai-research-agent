@@ -4,6 +4,7 @@ import os
 import psycopg
 from dotenv import load_dotenv
 from pgvector.psycopg import register_vector
+from psycopg.types.json import Jsonb
 
 load_dotenv()  # reads .env so DATABASE_URL is available
 
@@ -53,6 +54,33 @@ def init_db() -> None:
             """
         )
     print("Database ready: tables 'leads' and 'lead_chunks' exist.")
+
+
+def save_lead(company: str, profile: dict, chunks: list[tuple[str, str, list[float]]]) -> int:
+    """Save (or update) a company and its searchable chunks. Returns the lead id.
+
+    chunks is a list of (content, source, embedding) tuples.
+    """
+    with get_connection() as conn:
+        # "Upsert": insert a new company, or update it if it already exists.
+        # This is why researching the same company twice makes no duplicates.
+        lead_id = conn.execute(
+            """
+            INSERT INTO leads (company, profile) VALUES (%s, %s)
+            ON CONFLICT (company) DO UPDATE SET profile = EXCLUDED.profile, created_at = now()
+            RETURNING id
+            """,
+            (company, Jsonb(profile)),
+        ).fetchone()[0]
+
+        # Replace the old chunks with the fresh ones.
+        conn.execute("DELETE FROM lead_chunks WHERE lead_id = %s", (lead_id,))
+        for content, source, embedding in chunks:
+            conn.execute(
+                "INSERT INTO lead_chunks (lead_id, content, source, embedding) VALUES (%s, %s, %s, %s)",
+                (lead_id, content, source, embedding),
+            )
+    return lead_id
 
 
 if __name__ == "__main__":
