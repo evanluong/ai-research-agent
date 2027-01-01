@@ -8,5 +8,8 @@
 __pycache__/
 *.pyc
 
+# Personal notes (kept off GitHub)
+NOTES.md
+
 # macOS
 .DS_Store
