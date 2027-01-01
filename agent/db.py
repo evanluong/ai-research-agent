@@ -83,5 +83,21 @@ def save_lead(company: str, profile: dict, chunks: list[tuple[str, str, list[flo
     return lead_id
 
 
+def search_chunks(company: str, query_vector: list[float], k: int = 5) -> list[dict]:
+    """Find the k saved chunks closest in meaning to query_vector."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT c.content, c.source, c.embedding <=> %s::vector AS distance
+            FROM lead_chunks c JOIN leads l ON l.id = c.lead_id
+            WHERE l.company ILIKE %s
+            ORDER BY distance   -- smallest distance = most similar meaning
+            LIMIT %s            -- keep only the top k
+            """,
+            (query_vector, company, k),
+        ).fetchall()
+    return [{"content": r[0], "source": r[1], "distance": r[2]} for r in rows]
+
+
 if __name__ == "__main__":
     init_db()

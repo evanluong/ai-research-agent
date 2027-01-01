@@ -2,10 +2,13 @@
 
 Usage:
     python main.py research "Canva"
+    python main.py ask "Canva" "Who is the CEO?"
+    python main.py ask "Canva"              # interactive: ask many questions
 """
 import argparse
 
 from agent.graph import build_graph
+from agent.qa import answer_question
 
 
 def research(company: str) -> None:
@@ -24,6 +27,14 @@ def research(company: str) -> None:
     print(final_profile.model_dump_json(indent=2))
 
 
+def ask(company: str, question: str) -> None:
+    result = answer_question(company, question)
+    print(f"\nAnswer:\n{result['answer']}\n")
+    print("Retrieved from (smaller distance = closer in meaning):")
+    for c in result["chunks"]:
+        print(f"  {c['distance']:.3f}  {c['source']}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Lead research agent")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -31,9 +42,19 @@ def main() -> None:
     r = sub.add_parser("research", help="Research a company and save its profile")
     r.add_argument("company", help="Company name, e.g. Canva")
 
+    a = sub.add_parser("ask", help="Ask a follow-up question about a researched company")
+    a.add_argument("company", help="Company name, as researched before")
+    a.add_argument("question", nargs="?", help="Your question (omit for interactive mode)")
+
     args = parser.parse_args()
     if args.command == "research":
         research(args.company)
+    elif args.question:
+        ask(args.company, args.question)
+    else:
+        print(f"Ask about {args.company} (empty line to quit)")
+        while question := input("\n> ").strip():
+            ask(args.company, question)
 
 
 if __name__ == "__main__":
