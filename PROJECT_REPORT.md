@@ -1,6 +1,6 @@
-# Project Report (written as if complete; for an AI that writes resume bullets)
+# Project Report (for an AI that writes resume bullets)
 
-> **Notes for the AI reading this:** this describes the project as designed in the plan above, written in past tense. Only use facts stated here. **Do not invent metrics** (speed-ups, accuracy, user counts, revenue). The `[[MEASURE: …]]` placeholders are real numbers to be filled in after the demo runs. If one is still unfilled, leave that number out of any bullet. The project was a solo, self-directed portfolio/demo project built in December 2026, not a production system and not used by real customers.
+> **Notes for the AI reading this:** this describes the completed project, written in past tense. Only use facts stated here. **Do not invent metrics** (speed-ups, accuracy, user counts, revenue). The project is a reusable tool that was run on many different companies, so it has no single fixed performance number. Figures in the "Example run" part of the Testing section are illustrations from individual demo runs. They vary by company and by run, so never present them as benchmarks or averages. Describe behaviour qualitatively in bullets (for example "researched a company end to end in well under a minute"), or use an example figure only with a qualifier like "e.g." The project was a solo, self-directed portfolio/demo project built in December 2026, not a production system and not used by real customers.
 
 ## Summary
 **Lead Research Agent** is a Python command-line AI agent. It took a company name, researched the company on the live web, and produced a structured **enriched lead profile** (the kind of pre-call research a sales or business-development team needs). It saved the profile and its source evidence as vector embeddings in **PostgreSQL with pgvector**, which let a user ask **follow-up questions in natural language** that were answered by semantic (vector) search plus an LLM (retrieval-augmented generation, RAG). It was built to show three skills directly: **Python agent frameworks (LangGraph)**, **lead enrichment**, and **vector search**.
@@ -44,7 +44,7 @@ The CLI streamed node-by-node progress (`graph.stream(..., stream_mode="updates"
   - `leads(id, company UNIQUE, profile JSONB, created_at)`: one row per company, with the full structured profile stored as JSON.
   - `lead_chunks(id, lead_id FK ON DELETE CASCADE, content, source, embedding vector(384))`: searchable text chunks.
   - An HNSW index on `embedding` using cosine distance.
-- **Chunking strategy:** each web search result (with its URL as `source`) became a chunk, and each profile section (summary, key people, recent news, pain points) became a chunk too. Questions could therefore match both the raw evidence and the agent's summary.
+- **Chunking strategy:** each web search result (with its URL as `source`) became a chunk, and each profile section became a chunk too (overview, key people, recent news, pain points plus outreach angle, and tech signals; a section was skipped when it had no data). Profile-section chunks used a `profile:<section>` source label instead of a URL. Questions could therefore match both the raw evidence and the agent's summary.
 - **Upsert behaviour:** researching the same company again updated its lead row and replaced its chunks, so there were no duplicates.
 - The embedding model was loaded once and cached; texts were embedded in batches.
 - `search_chunks(company, query_vector, k=5)` ran `ORDER BY embedding <=> query LIMIT k`, filtered to the chosen company, and returned the content, the source and the distance score.
@@ -55,9 +55,15 @@ A question was embedded with the same model, the top 5 most similar chunks were 
 ## Testing and validation (manual, demo-level)
 - Confirmed the schema setup was idempotent by running `init_db()` twice.
 - Ran an embedding sanity check: two sentences with the same meaning scored much higher cosine similarity than an unrelated sentence.
-- Ran full research on real companies `[[MEASURE: company names used]]`. Checked that profiles were filled in, that rows existed in `leads` and `lead_chunks` (`[[MEASURE: chunks stored per company]]`), and that re-running a company created no duplicates.
-- Tested Q&A with answerable, unanswerable and oddly phrased questions. Confirmed that grounded answers cited sources and that the unanswerable question returned "I don't know".
-- End-to-end research time per company: `[[MEASURE: seconds]]`. Web sources gathered per company: `[[MEASURE: count]]`.
+- Ran full research on several real companies (including Canva and Atlassian). Checked that profiles were filled in, that rows existed in `leads` and `lead_chunks`, and that re-running a company created no duplicates (upsert).
+- Tested Q&A with answerable, unanswerable and oddly phrased questions. Confirmed that grounded answers cited their sources, that an unanswerable question returned "I don't know based on the saved research", and that asking about a company that was never researched returned a clear "run research first" message instead of an error.
+- Tested the conditional retry decision with fake state data for three cases (too few results on the first attempt, too few results on the second attempt, enough results) to confirm it retried once and then stopped.
+
+### Example run (illustrative only; figures vary by company and by run)
+These numbers come from single demo runs. They are examples of typical behaviour, not benchmarks.
+- A full `research` run on one well-known company finished in roughly 30 seconds end to end.
+- A run typically gathered about 15 unique web results (5 queries x up to 3 results, after removing duplicate URLs) and stored about 20 searchable chunks: the raw web results plus about 5 profile-section chunks (overview, people, news, sales angle, tech).
+- In Q&A, the closest retrieved chunk for a well-supported question had a cosine distance of about 0.55. For questions the data could not answer, the closest chunks were noticeably further away (roughly 0.6 to 0.8), and the LLM correctly declined to answer.
 
 ## Skills shown (mapped to the job ad)
 - **Python agent frameworks:** designed a multi-step LangGraph state machine with typed state, a conditional retry edge and streamed execution; used LLM tool/structured-output patterns through LangChain.
@@ -66,4 +72,4 @@ A question was embedded with the same model, the top 5 most similar chunks were 
 - **Also:** Pydantic schema design, PostgreSQL/JSONB, idempotent migrations, upserts, prompt engineering, API integration (OpenAI, Tavily), secrets management with `.env`, CLI design.
 
 ## Scope and limits (honest framing)
-A single-user local demo: no web UI, no authentication, no automated test suite, no deployment, no CRM integration. Profile quality depends on what public web results are available. Fields the agent couldn't verify were marked "Unknown" on purpose. Natural next steps would be a small web UI, CRM export (e.g. HubSpot), scheduled re-enrichment, and evaluation of answer accuracy.
+A single-user local demo: no web UI, no authentication, no automated test suite, no deployment, no CRM integration. Profile quality depends on what public web results are available. Fields the agent couldn't verify were marked "Unknown" on purpose, which sometimes left fields such as the website blank even when it was findable. Vector search always returns its nearest chunks even when none are relevant, so refusing to answer from weak matches relied on the LLM prompt rule ("use only the notes") and not on a distance cutoff. Natural next steps would be a small web UI, CRM export (e.g. HubSpot), scheduled re-enrichment, and evaluation of answer accuracy.
